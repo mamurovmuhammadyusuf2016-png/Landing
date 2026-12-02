@@ -1,0 +1,19 @@
+name = "aoa-form"
+main = "worker.js"
+compatibility_date = "2026-08-01"
+
+# BITRIX_WEBHOOK, BOT_TOKEN and BOT_CHAT_ID are secrets, not plain vars —
+# set them with `wrangler secret put`, never in this file. See README.md.
+
+[vars]
+# Bitrix user ids the rota hands leads to, in order. Adding a third
+# operator is this line and a redeploy; no code changes.
+OPERATOR_IDS = ""
+
+# The rota counter. Without it the worker spreads leads by the clock,
+# which is even enough but is not a queue. Create it with
+#   wrangler kv namespace create ROTA
+# and paste the id it prints here.
+# [[kv_namespaces]]
+# binding = "ROTA"
+# id = ""

@@ -246,6 +246,27 @@
     return known ? known[1] : host.replace(/^www\./, "");
   }
 
+  /* The same answer attributionLines() writes out in words, as the fields
+     the CRM files and reports on. Shares the one stored record, so the
+     Telegram message and the Bitrix card can never disagree about where a
+     visitor came from. */
+  function storedAttribution() {
+    let a = {};
+    try {
+      a = JSON.parse(sessionStorage.getItem("aoa-attrib") || "{}");
+    } catch (e) { return {}; }
+
+    /* Name the channel in the one field a salesperson reads first. A paid
+       click carries no utm_source, so work it out the same way the written
+       block does rather than leave the card saying nothing. */
+    if (a.gclid || a.gbraid || a.wbraid) a.source = "Google Ads";
+    else if (a.utm_source) a.source = a.utm_source;
+    else if (a.fbclid) a.source = "Meta";
+    else if (a.referrer) a.source = referrerName(a.referrer) || undefined;
+
+    return a;
+  }
+
   /* The block appended to every enquiry. Empty only when the visit
      really says nothing — typed the address, or arrived with the
      referrer stripped. */
@@ -850,13 +871,18 @@
 
     /* Try the routes in order of reliability and stop at the first that
        takes it. Returns true only when the enquiry is actually delivered. */
-    async function deliver(text) {
+    async function deliver(text, lead) {
       if (CONFIG.formEndpoint) {
         try {
+          /* The relay writes a CRM lead as well as a chat message, and a
+             CRM wants the answers in their own columns — a name it can
+             search, a phone it can dial — not one block of prose. Send
+             both: the fields for Bitrix, the text for Telegram, so each
+             end gets the shape it works in. */
           const res = await withTimeout((signal) => fetch(CONFIG.formEndpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text }),
+            body: JSON.stringify({ text, lead, attribution: storedAttribution() }),
             signal
           }), 10000);
           if (res.ok) return true;
@@ -936,7 +962,11 @@
       if (submitBtn) submitBtn.disabled = true;
       let delivered = false;
       try {
-        delivered = await deliver(body);
+        delivered = await deliver(body, {
+          name, dialCode, phone, telegram, course, message,
+          lang: root.lang,
+          consent: Boolean(consent && consent.checked)
+        });
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
