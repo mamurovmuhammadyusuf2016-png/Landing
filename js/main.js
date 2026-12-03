@@ -7,26 +7,19 @@
     rtlLangs: ["ar"],
 
     /* ---- Where enquiries go -------------------------------------------
-       Preferred route: a proxy that holds the bot token server-side, so
-       the page never carries it. Deploy tools/telegram-proxy/ (about ten
-       minutes, free tier) and paste its URL here, e.g.
-           "https://aoa-form.<subdomain>.workers.dev/"
+       The only route. The relay in tools/lead-relay/ files the enquiry as
+       a Bitrix24 lead and sends the Telegram copy, holding both
+       credentials server-side so this page carries neither.
 
-       Once this is set and a test enquiry arrives, delete botToken and
-       botChatId below and revoke the old token in @BotFather.
+       It reaches Telegram from Cloudflare's network rather than the
+       visitor's, which matters here: api.telegram.org is blocked on a
+       fair few networks in Uzbekistan, and on the old direct path those
+       visitors fell through to the manual panel and mostly gave up.
 
-       It also survives networks that block api.telegram.org, which the
-       direct call cannot — those visitors currently fall through to the
-       manual panel and mostly give up. */
+       Empty it and the form falls back to that manual panel — the
+       enquiry is handed to the visitor to send themselves rather than
+       being lost. */
     formEndpoint: "https://aoa-form.mamurov-muhammadyusuf2016.workers.dev",
-
-    /* ---- Fallback: post straight to Telegram ---------------------------
-       Only used while formEndpoint is empty. The token ships with the page
-       and anyone can read it, which lets a stranger flood this chat with
-       fake enquiries, post as the bot, and — unless a webhook is set —
-       read incoming enquiries through getUpdates. Temporary by design. */
-    botToken: "8857344901:AAF2kmegXYBDBcLGQK9vcOjjIyyvJtf7h68",
-    botChatId: "1290205717",
 
     /* ---- Analytics -----------------------------------------------------
        Paste the ids and the tags load themselves; leave empty and nothing
@@ -891,23 +884,20 @@
         }
       }
 
-      if (CONFIG.botToken && CONFIG.botChatId) {
-        try {
-          const res = await withTimeout((signal) => fetch(
-            `https://api.telegram.org/bot${CONFIG.botToken}/sendMessage`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ chat_id: CONFIG.botChatId, text }),
-              signal
-            }
-          ), 8000);
-          const data = await res.json();
-          if (data && data.ok) return true;
-        } catch (err) {
-          /* api.telegram.org is blocked on a fair few local networks */
-        }
-      }
+      /* There was a second route here: the page calling Telegram itself,
+         with the bot token in CONFIG. It had to exist while the site was
+         a static page with nowhere to keep a secret, and the comment
+         above it said plainly what that cost — anyone reading the source
+         could flood the chat with fake enquiries, post as the bot, and
+         read real enquiries back out through getUpdates.
+
+         The relay ended the need for it. It holds the token server-side
+         and reaches Telegram from Cloudflare's network rather than from
+         the visitor's, which also clears the other reason the fallback
+         existed: api.telegram.org is blocked on a fair few networks in
+         Uzbekistan, and those visitors never got through on this path
+         anyway. Nothing is lost by removing it, and a published token
+         is removed with it. */
 
       return false;
     }
