@@ -18,7 +18,7 @@
        It also survives networks that block api.telegram.org, which the
        direct call cannot — those visitors currently fall through to the
        manual panel and mostly give up. */
-    formEndpoint: "",
+    formEndpoint: "https://aoa-form.mamurov-muhammadyusuf2016.workers.dev",
 
     /* ---- Fallback: post straight to Telegram ---------------------------
        Only used while formEndpoint is empty. The token ships with the page
